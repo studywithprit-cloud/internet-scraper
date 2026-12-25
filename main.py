@@ -1,31 +1,60 @@
+"""List unique web links from one local document or one HTTP response."""
+import argparse
+from pathlib import Path
+from urllib.parse import urljoin, urldefrag, urlsplit
+
 import requests
 from bs4 import BeautifulSoup
 
-# Function to scrape a website
+
+def extract_links(html, base):
+    soup = BeautifulSoup(html, "html.parser")
+    tag = soup.find("base", href=True)
+    if tag:
+        base = urljoin(base, tag["href"])
+    links = {}
+    for anchor in soup.find_all("a", href=True):
+        href = anchor["href"].strip()
+        if not href or href.startswith("#"):
+            continue
+        try:
+            url = urldefrag(urljoin(base, href)).url
+            parts = urlsplit(url)
+            if parts.scheme in ("http", "https") and parts.hostname and not parts.username:
+                links[url] = None
+        except ValueError:
+            continue
+    return list(links)
+
+
 def scrape_website(url):
+    with requests.get(url, timeout=(5, 10), stream=True) as response:
+        response.raise_for_status()
+        if "html" not in response.headers.get("Content-Type", "").lower():
+            raise ValueError("Expected an HTML page.")
+        body = bytearray()
+        for chunk in response.iter_content(65536):
+            if len(body) + len(chunk) > 2_000_000:
+                raise ValueError("Page exceeds 2 MB.")
+            body.extend(chunk)
+        return extract_links(bytes(body), response.url)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", help="HTML file or HTTP(S) URL")
+    parser.add_argument("--base", default="", help="Base URL for local relative links")
+    args = parser.parse_args()
     try:
-        # Send a GET request to the URL
-        response = requests.get(url)
-        response.raise_for_status()  # Raise an error for bad status codes
+        if args.source.startswith(("http://", "https://")):
+            links = scrape_website(args.source)
+        else:
+            links = extract_links(Path(args.source).read_bytes(), args.base)
+    except (OSError, ValueError, requests.RequestException) as exc:
+        parser.error(str(exc))
+    for link in links:
+        print(link)
 
-        # Parse the HTML content using BeautifulSoup
-        soup = BeautifulSoup(response.text, 'html.parser')
 
-        # Example: Extract all the links on the page
-        links = []
-        for a_tag in soup.find_all('a', href=True):
-            links.append(a_tag['href'])
-
-        # Print the results
-        print(f"Scraped {len(links)} links from {url}:")
-        for link in links:
-            print(link)
-
-    except requests.exceptions.RequestException as e:
-        print(f"An error occurred: {e}")
-
-# Main function
 if __name__ == "__main__":
-    # URL to scrape
-    url = input("Enter the URL to scrape: ")
-    scrape_website(url)
+    main()

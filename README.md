@@ -1,26 +1,17 @@
-# Page Link Extractor
+# HTML Link Extractor
 
-Enter a page URL and inspect the links found in its markup.
+List unique HTTP and HTTPS destinations in document order. The parser resolves relative links and HTML base tags, removes fragments and skips mail links. It never follows extracted links.
 
-**Python · HTTP · HTML parsing**
+## Offline example
 
-## How it works
-
-The command-line script reads one URL and parses the returned document. It provides a small example of separating retrieval from link extraction.
-
-## Run locally
-
-Use an activated Python virtual environment.
-
-```powershell
+~~~sh
 python -m pip install -r requirements.txt
-python main.py
-```
+python main.py example.html --base https://example.org/a/
+python -m unittest -v
+~~~
 
-## What to check
+Expect /docs and /a/help on example.org. Without a base URL only absolute links resolve, unless the page defines its own base.
 
-Enter `https://example.com` when prompted and compare the output with the page source.
+## One online page
 
-## Scope and limitations
-
-Links created after page load by JavaScript may be absent. Use pages you are allowed to retrieve.
+Pass a permitted public HTTP(S) URL instead of the filename. The client follows redirects, applies connection and read timeouts, and limits downloaded HTML to 2 MB. JavaScript is not executed. Use only pages you have permission to read. The tests run offline.
