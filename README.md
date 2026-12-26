@@ -15,3 +15,7 @@ Expect /docs and /a/help on example.org. Without a base URL only absolute links 
 ## One online page
 
 Pass a permitted public HTTP(S) URL instead of the filename. The client follows redirects, applies connection and read timeouts, and limits downloaded HTML to 2 MB. JavaScript is not executed. Use only pages you have permission to read. The tests run offline.
+
+## Try the new behavior
+
+Malformed base URLs fall back to the document URL. Links containing credentials or invalid ports are skipped. Run python -m unittest to verify the local examples.

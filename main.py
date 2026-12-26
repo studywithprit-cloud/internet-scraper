@@ -11,7 +11,14 @@ def extract_links(html, base):
     soup = BeautifulSoup(html, "html.parser")
     tag = soup.find("base", href=True)
     if tag:
-        base = urljoin(base, tag["href"])
+        try:
+            candidate = urljoin(base, tag["href"])
+            parsed = urlsplit(candidate)
+            if (parsed.scheme in ("http", "https") and parsed.hostname
+                    and parsed.username is None and parsed.port != 0):
+                base = candidate
+        except ValueError:
+            pass  # Ignore malformed base tags and keep the document URL.
     links = {}
     for anchor in soup.find_all("a", href=True):
         href = anchor["href"].strip()
@@ -20,7 +27,7 @@ def extract_links(html, base):
         try:
             url = urldefrag(urljoin(base, href)).url
             parts = urlsplit(url)
-            if parts.scheme in ("http", "https") and parts.hostname and not parts.username:
+            if parts.scheme in ("http", "https") and parts.hostname and parts.username is None and parts.port != 0 and not any(c.isspace() for c in parts.netloc):
                 links[url] = None
         except ValueError:
             continue
